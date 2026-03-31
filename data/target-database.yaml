@@ -1,0 +1,151 @@
+# Target Database — Druggability Annotations
+# A curated reference of well-characterized drug targets with druggability scores
+# Used by target-biologist agent during define-target phase
+
+targets:
+
+  # --- Kinases ---
+
+  fak:
+    gene: PTK2
+    protein_name: "Focal Adhesion Kinase"
+    uniprot: Q05397
+    protein_class: tyrosine_kinase
+    disease_areas: [fibrosis, cancer, inflammation]
+    druggability_score: high
+    binding_site: ATP_competitive
+    known_inhibitors: [defactinib, GSK2256098, VS-4718]
+    clinical_stage: phase_2
+    structural_data: multiple_crystal_structures
+    selectivity_challenge: "SRC family kinases (co-complex at FA)"
+    mechanism_notes: >
+      FAK acts as a mechanosensor in fibroblasts — elevated matrix stiffness in IPF
+      activates FAK, promoting myofibroblast survival and ECM production.
+      FAK inhibition reduces fibroblast proliferation and induces apoptosis of
+      activated myofibroblasts.
+
+  rock1:
+    gene: ROCK1
+    protein_name: "Rho-associated protein kinase 1"
+    uniprot: Q13464
+    protein_class: serine_threonine_kinase
+    disease_areas: [fibrosis, PAH, cardiovascular, glaucoma]
+    druggability_score: high
+    binding_site: ATP_competitive
+    known_inhibitors: [fasudil, ripasudil, Y-27632, belumosudil]
+    clinical_stage: approved_other_indication
+    structural_data: multiple_crystal_structures
+    selectivity_challenge: "ROCK2 isoform selectivity (similar binding sites)"
+    mechanism_notes: >
+      ROCK1/2 phosphorylates myosin light chain (MLC) and LIM kinase, driving
+      cytoskeletal tension and actin stress fiber formation. In fibrosis,
+      ROCK activity drives myofibroblast contractility and ECM deposition.
+      Belumosudil (ROCK2 selective) approved for chronic GvHD with anti-fibrotic rationale.
+
+  rock2:
+    gene: ROCK2
+    protein_name: "Rho-associated protein kinase 2"
+    uniprot: O75116
+    protein_class: serine_threonine_kinase
+    disease_areas: [fibrosis, GvHD, neurodegeneration]
+    druggability_score: high
+    binding_site: ATP_competitive
+    known_inhibitors: [belumosudil, KD025]
+    clinical_stage: approved_GvHD
+    structural_data: multiple_crystal_structures
+    selectivity_challenge: "ROCK1 isoform, PKA, PKC, MSK1"
+    mechanism_notes: >
+      ROCK2-selective inhibition showed superior anti-fibrotic profile vs. pan-ROCK in
+      preclinical IPF models. Belumosudil approved for GvHD with lung manifestations.
+
+  enpp2:
+    gene: ENPP2
+    protein_name: "Ectonucleotide pyrophosphatase/phosphodiesterase 2 (Autotaxin)"
+    uniprot: O14786
+    protein_class: phospholipase_D_family
+    disease_areas: [IPF, cancer, fibrosis_general, cholestatic_pruritus]
+    druggability_score: high
+    binding_site: active_site_hydrophobic_pocket
+    known_inhibitors: [GLPG1690, ziritaxestat, BBT-877, IOA-289]
+    clinical_stage: phase_3_failed_phase_2_ongoing
+    structural_data: multiple_crystal_structures_with_LPA
+    selectivity_challenge: "ENPP1 and ENPP3 family members"
+    mechanism_notes: >
+      Autotaxin generates lysophosphatidic acid (LPA) from lysophosphatidylcholine (LPC).
+      LPA levels are elevated in IPF BAL fluid. LPA acts on LPAR1 to drive fibroblast
+      migration and vascular leak. GLPG1690 failed Phase 3 (ISABELA trial) for unclear
+      reasons — possible off-target effects or patient selection. BBT-877 in Phase 2.
+
+  lpar1:
+    gene: LPAR1
+    protein_name: "Lysophosphatidic acid receptor 1"
+    uniprot: Q92633
+    protein_class: GPCR_class_A
+    disease_areas: [IPF, fibrosis, cancer, neuropathic_pain]
+    druggability_score: high
+    binding_site: extracellular_orthosteric_lipid_pocket
+    known_inhibitors: [BMS-986020, ziritaxestat, BMS-986278]
+    clinical_stage: phase_2_3
+    structural_data: homology_model_cryo_EM_emerging
+    selectivity_challenge: "LPA2-6 receptor subtypes, other lysophospholipid receptors"
+    mechanism_notes: >
+      LPAR1 mediates LPA-driven fibroblast migration and proliferation.
+      BMS-986020 (Bristol Myers Squibb) showed anti-fibrotic activity in Phase 2 IPF
+      but raised renal safety concerns. Second-generation LPAR1 antagonist BMS-986278
+      in Phase 2 with improved safety.
+
+  integrin_avb6:
+    gene: ITGB6
+    protein_name: "Integrin alpha-V beta-6"
+    uniprot: P18564  # ITGB6
+    protein_class: integrin_heterodimer
+    disease_areas: [IPF, fibrosis, cancer]
+    druggability_score: medium
+    binding_site: RGD_binding_pocket
+    known_inhibitors: [bexotegrast, PLN-74809, GSK3008348]
+    clinical_stage: phase_2
+    structural_data: partial_crystal_structure
+    selectivity_challenge: "Other RGD-binding integrins (αvβ1, αvβ3, αvβ5, αvβ8)"
+    mechanism_notes: >
+      Integrin αvβ6 is expressed on alveolar epithelial cells in IPF and activates
+      latent TGF-β1 in a spatially restricted manner. This provides lung-selective
+      TGF-β inhibition, avoiding systemic TGF-β suppression toxicity.
+      Bexotegrast showed dose-dependent FVC stabilization in BEACON trial Phase 2.
+
+  tgfbr1:
+    gene: TGFBR1
+    protein_name: "TGF-beta receptor type-1 (ALK5)"
+    uniprot: P36897
+    protein_class: serine_threonine_kinase_receptor
+    disease_areas: [fibrosis, cancer, cardiovascular]
+    druggability_score: high
+    binding_site: ATP_competitive
+    known_inhibitors: [galunisertib, SB-505124, vactosertib, EW-7197]
+    clinical_stage: phase_2_oncology_focus
+    structural_data: multiple_crystal_structures
+    selectivity_challenge: "TGFβR2, BMPR1, ALK family off-targets; cardiac safety concern"
+    mechanism_notes: >
+      ALK5 (TGFBR1) is the primary TGF-β1 type I receptor. Inhibition blocks SMAD2/3
+      phosphorylation. Strong anti-fibrotic efficacy in multiple preclinical models.
+      Clinical development limited by cardiac valve toxicity concerns (class effect with
+      systemic TGF-β inhibition). Spatial restriction strategies being pursued.
+
+  # --- Enzymes ---
+
+  lysyl_oxidase_like_2:
+    gene: LOXL2
+    protein_name: "Lysyl oxidase-like 2"
+    uniprot: Q9UKM9
+    protein_class: amine_oxidase
+    disease_areas: [IPF, liver_fibrosis, cancer]
+    druggability_score: medium
+    binding_site: active_site_copper_dependent
+    known_inhibitors: [simtuzumab, PXS-5505, GB2064]
+    clinical_stage: phase_2_failed
+    structural_data: partial_crystal_structure
+    selectivity_challenge: "LOX, LOXL1, LOXL3, LOXL4 family"
+    mechanism_notes: >
+      LOXL2 cross-links collagen and elastin in the extracellular matrix, stabilizing
+      fibrotic deposits. Simtuzumab (anti-LOXL2 antibody, Gilead) failed Phase 2 in
+      IPF and liver fibrosis. Small-molecule LOXL2 inhibitors (PXS-5505, GB2064) in Phase 2
+      with better target engagement. ECM stiffness reduction is key hypothesis.

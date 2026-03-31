@@ -1,0 +1,485 @@
+phases:
+  define-target:
+    mode: agent
+    agent: target-biologist
+    directive: |
+      Read the disease brief from input/disease-brief.md and the target database from data/target-database.yaml.
+
+      Perform comprehensive target identification for the disease described:
+
+      1. Disease pathway analysis:
+         - Identify the core disease mechanism (fibrosis signaling, inflammation, cell death, etc.)
+         - Map key molecular nodes in the pathogenic pathway
+         - Identify where pharmacological intervention would break the disease cycle
+
+      2. Candidate target evaluation:
+         - List 3-5 candidate molecular targets with disease-pathway rationale
+         - For each target provide: protein class, disease mechanism link, genetic evidence strength
+         - Cross-reference against data/target-database.yaml for existing druggability annotations
+
+      3. Primary target selection:
+         - Select the single best target based on: evidence strength, druggability, competitive landscape
+         - Justify the selection with specific evidence
+         - Note second-choice target as backup
+
+      4. Druggability pre-assessment:
+         - Protein family classification (kinase, GPCR, nuclear receptor, enzyme, PPi, etc.)
+         - Known crystal structures or homology models
+         - Binding site characteristics (buried, accessible, allosteric options)
+
+      Write all findings to workspace/target-profile.json with fields:
+      {
+        "disease": string,
+        "primary_target": { "name": string, "gene": string, "protein_class": string, "uniprot": string },
+        "disease_mechanism": string,
+        "genetic_evidence": [{ "type": string, "study": string, "strength": "strong|moderate|weak" }],
+        "druggability_preliminary": { "score": "high|medium|low", "rationale": string },
+        "competitive_landscape": [{ "drug": string, "stage": string, "mechanism": string }],
+        "backup_target": { "name": string, "rationale": string },
+        "confidence": "high|medium|low"
+      }
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  validate-target:
+    mode: agent
+    agent: target-biologist
+    directive: |
+      Read workspace/target-profile.json. Perform a rigorous, structured target validation assessment.
+
+      Use the sequential-thinking MCP server to work through each validation dimension systematically
+      before reaching a verdict. Think through these dimensions step-by-step:
+
+      Dimension 1 — Disease Linkage Evidence
+      - Human genetic evidence (GWAS, Mendelian, somatic mutations)
+      - Functional studies (knockdown, knockout, overexpression in disease models)
+      - Biomarker correlation (target expression/activity in patient tissue)
+      - Strength rating: strong (multiple orthogonal human genetic evidence) / moderate / weak
+
+      Dimension 2 — Druggability Assessment
+      - Binding site: defined, deep, accessible vs. flat/featureless
+      - Protein family precedent: kinase/GPCR/enzyme (high) vs. transcription factor/PPi (low)
+      - Structural data availability (PDB structures, cryo-EM)
+      - Chemical matter precedent (known inhibitors, tool compounds)
+      - Druggability score: high / medium / low
+
+      Dimension 3 — Competitive Landscape
+      - Approved drugs against this target or class
+      - Late-stage clinical programs
+      - Patent landscape freedom-to-operate
+      - Differentiation opportunity assessment
+
+      Dimension 4 — Safety Hypothesis
+      - On-target tissue expression in normal tissues
+      - Known mechanism-based toxicity from target biology
+      - Selectivity challenge (closely related family members with off-target risk)
+
+      Dimension 5 — Commercial Viability
+      - Patient population size
+      - Unmet medical need (inadequate current therapy)
+      - Regulatory pathway precedent
+
+      After all dimensions, render verdict:
+      - `validated` — At least strong disease linkage + high/medium druggability + clear unmet need
+      - `weak-evidence` — Target plausible but key evidence gap exists; specify what data is needed
+      - `undruggable` — Target biology precludes small-molecule intervention (e.g., featureless PPi, nuclear localized, redundant)
+
+      Write workspace/target-validation.json with full reasoning.
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    decision_contract:
+      required_fields: [verdict, reasoning]
+      valid_verdicts: [validated, weak-evidence, undruggable]
+
+  screen-compounds:
+    mode: agent
+    agent: med-chemist
+    directive: |
+      Read workspace/target-validation.json to understand the validated target.
+      Read data/compound-library.yaml for the available virtual compound library.
+      Read config/screening-filters.yaml for the filter criteria and thresholds.
+
+      Perform virtual compound screening against the target:
+
+      Step 1 — Target Class Filter
+      Based on the protein class of the validated target, select compounds with appropriate
+      scaffolds (kinase inhibitors: ATP-competitive scaffolds; GPCR: GPCR-privileged fragments; etc.)
+      Filter out scaffolds incompatible with the target binding site characteristics.
+
+      Step 2 — Drug-likeness Filters (apply sequentially, record pass/fail for each compound)
+      - Lipinski Rule of Five: MW ≤ 500, logP ≤ 5, HBD ≤ 5, HBA ≤ 10
+      - Veber rules: rotatable bonds ≤ 10, TPSA ≤ 140 Å²
+      - Fsp3 ≥ 0.2 (complexity, reduced planarity)
+
+      Step 3 — PAINS and Toxicophore Exclusion
+      Flag and exclude: rhodamine dyes, aggregators, colloidal compounds, promiscuous binders,
+      reactive electrophiles (maleimides, acrylamides, unless intentional covalent), heavy metals,
+      known carcinogens, frequent hitters.
+
+      Step 4 — Structural Diversity Assessment
+      Cluster remaining compounds by Tanimoto similarity. Select maximally diverse set.
+      Aim for different scaffolds to maximize SAR coverage.
+
+      Step 5 — Predicted Binding Affinity Ranking
+      Based on structural complementarity to target binding site (from target validation data),
+      rank compounds by predicted IC50 range: <10nM / 10-100nM / 100nM-1µM / >1µM.
+
+      Select top 3-5 hits with best combination of predicted potency + drug-likeness + diversity.
+
+      Write workspace/screening-results.json with structure:
+      {
+        "total_library_size": int,
+        "passed_druglikeness": int,
+        "passed_pains_filter": int,
+        "selected_hits": [
+          {
+            "compound_id": string,
+            "name": string,
+            "scaffold_class": string,
+            "mw": float, "logp": float, "hbd": int, "hba": int, "tpsa": float, "rot_bonds": int,
+            "predicted_ic50_nm": string,
+            "binding_mode_hypothesis": string,
+            "liabilities": [string],
+            "rank": int
+          }
+        ],
+        "screening_notes": string
+      }
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  evaluate-hits:
+    mode: agent
+    agent: med-chemist
+    directive: |
+      Read workspace/screening-results.json. Evaluate each selected hit compound in detail.
+
+      For each hit compound, assess:
+
+      1. Potency Assessment
+         - Predicted IC50/EC50 range (from screening results)
+         - Predicted selectivity over most closely related targets
+         - Confidence in activity (scaffold precedent for target class)
+         - Hit confirmation criteria (what assay would confirm this?)
+
+      2. Chemical Tractability
+         - Synthetic accessibility score (1-5, where 1=trivial, 5=very complex)
+         - Key disconnections for retrosynthesis
+         - Availability of starting materials
+         - Estimated synthetic route length (number of steps)
+
+      3. Drug-likeness Profile
+         - Detailed property profile (MW, logP, HBD, HBA, TPSA, Fsp3, rotatable bonds)
+         - Flag any Lipinski violations or borderline properties
+         - Identify optimization handles (where can properties be improved)
+
+      4. IP Landscape
+         - Known patent families covering this scaffold
+         - Novelty assessment (published compounds with same core)
+         - Freedom to operate preliminary assessment
+
+      5. Lead-ability Score (1-10)
+         - Composite score considering: potency × tractability × IP × drug-likeness
+
+      Overall assessment verdict:
+      - `promising` — At least one hit with lead-ability score ≥ 6 and no disqualifying liabilities
+      - `optimize` — Hits present but scores are marginal (4-6 range); expand screening with modified criteria
+      - `no-hits` — No compounds meet minimum threshold (score < 4 or disqualifying liability in all)
+
+      Write workspace/hit-evaluation.json with detailed evaluation for each compound and verdict rationale.
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    decision_contract:
+      required_fields: [verdict, reasoning]
+      valid_verdicts: [promising, optimize, no-hits]
+
+  optimize-leads:
+    mode: agent
+    agent: med-chemist
+    directive: |
+      Read workspace/hit-evaluation.json. Select the most promising hit(s) and perform
+      systematic lead optimization using SAR analysis.
+
+      Use the sequential-thinking MCP server to reason through each SAR decision step-by-step.
+
+      For each selected lead scaffold, perform:
+
+      Phase A — Pharmacophore Identification
+      - Identify the minimal pharmacophore: what structural features drive binding?
+      - Key interactions: H-bond donors/acceptors, hydrophobic contacts, aromatic stacking, ionic interactions
+      - Which atoms/groups are essential vs. variable?
+      - Define the pharmacophoric model for this scaffold
+
+      Phase B — SAR Mapping (systematic substituent analysis)
+      For each variable position around the scaffold:
+      - Vector A (e.g., para substituent on aryl ring): effect on potency, selectivity, LogP
+      - Vector B (e.g., N-substituent on core nitrogen): metabolic stability, permeability
+      - Vector C (e.g., linker modification): conformational flexibility vs. rigidity trade-offs
+      Predict potency direction (+/−/neutral) for each modification based on target binding model.
+
+      Phase C — Multi-Parameter Optimization
+      For 3 designed analogs, show how each change addresses a specific liability:
+      - Analog 1: optimized for potency (target IC50 < 10 nM)
+      - Analog 2: optimized for selectivity (>100× over closest off-target)
+      - Analog 3: optimized for drug-likeness (balanced MW/logP/TPSA for oral absorption)
+
+      Phase D — Lead Candidate Nomination
+      Select the best development candidate with:
+      - Optimized structure with full property prediction
+      - Predicted potency improvement over parent hit
+      - Estimated synthetic route (5-8 steps maximum)
+      - Key risks and mitigation strategy
+      - Go/no-go criteria for the candidate
+
+      Write workspace/lead-optimization.json with pharmacophore model, SAR analysis, and lead candidates.
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  predict-admet:
+    mode: agent
+    agent: dmpk-scientist
+    directive: |
+      Read workspace/lead-optimization.json. Read config/admet-rules.yaml for thresholds and rules.
+      Perform comprehensive ADMET profiling for each lead candidate.
+
+      For each lead candidate in the optimization report:
+
+      ABSORPTION
+      - Aqueous solubility: predict class (S > 0.1 mg/mL = adequate for oral dosing)
+      - Caco-2 permeability class: high (Papp > 10 × 10⁻⁶ cm/s) / medium / low
+      - P-glycoprotein substrate/inhibitor prediction based on structural features
+      - Efflux ratio prediction (if high, oral absorption may be limited)
+      - Estimated oral bioavailability range (%)
+
+      DISTRIBUTION
+      - Plasma protein binding: % unbound (fu,p > 1% desired for CNS; any target > 0.1%)
+      - Volume of distribution estimate: low (<0.7 L/kg) / moderate / high (>2 L/kg)
+      - CNS penetration: predict log BB, P-gp substrate assessment
+      - Blood-to-plasma ratio
+
+      METABOLISM
+      - Primary CYP substrate: which CYP450 isoform dominates metabolism?
+      - CYP inhibition risk: screen structural features for 3A4, 2D6, 2C9, 2C19, 1A2 inhibition
+      - Microsomal stability class: stable (CLint < 30 µL/min/mg) / moderate / unstable
+      - Time-dependent inhibition (TDI) risk: flag acetylenes, furans, methylenedioxyphenyl
+      - Reactive metabolite alerts: quinone-forming aromatics, iminium formation risk
+
+      EXCRETION
+      - Predicted total clearance: low (<7 mL/min/kg) / moderate / high (>14 mL/min/kg)
+      - Estimated half-life range
+      - Primary route: hepatic / renal / mixed
+
+      TOXICITY FLAGS
+      - hERG channel inhibition: predict risk (logP + basic pKa rule + structural similarity to known hERG binders)
+      - DILI (drug-induced liver injury): structural DILI alerts (see admet-rules.yaml)
+      - Mutagenicity: Ames-positive structural flags
+      - Phospholipidosis risk: cationic amphiphilic drug (CAD) structure
+
+      Verdict:
+      - `acceptable` — All critical ADMET parameters within acceptable ranges; ready for preclinical
+      - `optimize` — 1-2 specific fixable liabilities identified (e.g., CYP inhibitor, hERG risk); rework to fix
+      - `poor` — Fundamental ADMET issue (e.g., very low solubility + low permeability + high clearance + hERG) that cannot be addressed without losing potency
+
+      Write workspace/admet-prediction.json with full profiling per compound.
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    decision_contract:
+      required_fields: [verdict, reasoning]
+      valid_verdicts: [acceptable, optimize, poor]
+
+  assess-toxicology:
+    mode: agent
+    agent: tox-assessor
+    directive: |
+      Read workspace/admet-prediction.json and workspace/lead-optimization.json.
+      Read config/tox-endpoints.yaml for toxicology reference data.
+
+      Perform rapid but comprehensive toxicology screening of lead candidates.
+
+      STRUCTURAL TOXICOPHORE SCAN
+      For each lead structure, check for known toxicity alerts:
+      - Genotoxic alerts: nitroso compounds, hydrazines, aromatic amines, epoxides, alkyl halides
+      - Reactive intermediates: quinones, Michael acceptors, acyl halides, strained rings
+      - Organ toxicity markers: aminothiazoles (bone marrow), poly-halogenated aromatics (liver/thyroid)
+      - Carcinogenicity flags: benzidine scaffold, nitrosamines, aflatoxin-type structures
+      Assign: CLEAR (no alerts) / FLAG (1-2 alerts, assess risk) / REJECT (confirmed carcinogen/mutagen)
+
+      SAFETY PHARMACOLOGY ASSESSMENT (ICH S7A/S7B)
+      CNS Panel:
+      - BBB penetration risk (from ADMET data)
+      - Structural similarity to CNS-active drugs (seizure risk, sedation, addiction liability)
+      - Dopamine/serotonin transporter structural alerts
+
+      Cardiovascular Panel:
+      - hERG inhibition risk (from ADMET data — flag if high risk)
+      - QTc prolongation risk tier: low / medium / high
+      - HERG IC50 estimate vs predicted therapeutic plasma concentration → safety margin
+
+      Respiratory Panel:
+      - Bronchospasm risk (histamine release, cholinergic structures)
+      - Surfactant effects (high logP compounds in lung)
+
+      GENOTOXICITY PREDICTION
+      - Ames test prediction: positive / negative (structural rule-based)
+      - Chromosome aberration risk
+      - If Ames positive: recommend bacterial mutagenicity assay before in vivo work
+
+      ORGAN TOXICITY FLAGS
+      - Hepatotoxicity: DILI prediction, mitochondrial liability (electron transport chain inhibitors)
+      - Nephrotoxicity: organic transporter substrates (OAT1/3), crystalluria risk at high dose
+      - Bone marrow: topoisomerase II inhibition structural similarity
+      - Cardiac: mitochondrial uncoupler risk
+
+      THERAPEUTIC INDEX ESTIMATE
+      - Predicted efficacious dose (based on target IC50 and ADMET parameters)
+      - Predicted NOAEL range (based on toxicophore assessment)
+      - Therapeutic window: wide (>100×) / adequate (10-100×) / narrow (<10×)
+
+      RECOMMENDED SAFETY STUDIES
+      List specific studies needed before IND:
+      - Which GLP tox species (rat + dog standard; rat + rabbit if CNS)
+      - Whether in vitro genotoxicity can be deferred or is urgent
+      - Any additional safety pharmacology tests beyond core battery
+
+      Write workspace/tox-assessment.json with traffic-light ratings per category.
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  preclinical-design:
+    mode: agent
+    agent: regulatory-strategist
+    directive: |
+      Read ALL workspace artifacts:
+      - workspace/target-validation.json
+      - workspace/hit-evaluation.json
+      - workspace/lead-optimization.json
+      - workspace/admet-prediction.json
+      - workspace/tox-assessment.json
+
+      Design the complete IND-enabling preclinical study package per ICH M3(R2) and FDA guidance.
+
+      GLP TOXICOLOGY PROGRAM
+      Dose Range Finding (DRF) Studies:
+      - Species: [specify based on metabolic profile from ADMET data]
+      - Duration: based on Phase 1 duration (single-dose SAD → 14-day repeat dose typically)
+      - Route: match intended clinical route
+      - Dose levels: 3 levels (low/mid/high) + vehicle control, MTD-guided
+
+      GLP Pivotal Toxicology Studies:
+      - Study 1: Rat (or most appropriate rodent) — duration, dose levels, endpoints
+      - Study 2: Non-rodent (dog or NHP if dog inappropriate) — duration, dose levels
+      - Endpoints: clinical observations, body weight, food consumption, clinical pathology (hematology, chemistry, urinalysis), organ weights, histopathology
+      - TK sampling: 3-5 timepoints day 1 and last day of dosing
+
+      SAFETY PHARMACOLOGY BATTERY (ICH S7A core + S7B)
+      - hERG in vitro: concentration-response (5-7 concentrations), include positive/negative controls
+      - Cardiovascular in vivo: conscious dog telemetry (ECG, BP, HR) — unless dog is nonclinical species
+      - CNS battery: Irwin/FOB in rat (activity, coordination, autonomic, sensory, neuromuscular)
+      - Respiratory: conscious rat plethysmography (respiratory rate, tidal volume, minute volume)
+
+      GENOTOXICITY BATTERY (ICH S2(R1))
+      - Ames test: 5 Salmonella + E. coli strains, ± S9 activation
+      - In vitro chromosome aberration OR micronucleus test (CHO or human lymphocytes)
+      - In vivo micronucleus (if in vitro positive or equivocal)
+
+      PK/TK SUPPORTING STUDIES
+      - Single-dose PK: mouse, rat, and dog (or intended nonclinical species)
+      - Routes: IV (for absolute bioavailability) + intended clinical route (oral, SC, etc.)
+      - Plasma protein binding: equilibrium dialysis in human + nonclinical species
+      - CYP inhibition: direct + time-dependent inhibition panel (FDA guidance)
+      - CYP induction: hepatocyte assay (3A4, 1A2, 2B6)
+      - Metabolite profiling: human and nonclinical species comparison (MIST assessment)
+
+      EFFICACY/PHARMACOLOGY STUDIES
+      - Primary efficacy model: disease-relevant model with translatable biomarkers
+      - Dose-response for efficacy with exposure-response relationship
+      - PK/PD modeling to support dose selection
+
+      VERDICT
+      - `ready` — Preclinical package is well-designed, complete, and sufficient to support IND filing
+      - `rework` — Specific gaps identified (list them explicitly); need additional toxicology data or protocol revision
+
+      Write workspace/preclinical-study-design.json with complete study designs and costings.
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    decision_contract:
+      required_fields: [verdict, reasoning]
+      valid_verdicts: [ready, rework]
+
+  generate-ind-package:
+    mode: agent
+    agent: regulatory-strategist
+    directive: |
+      Read ALL workspace artifacts and templates in templates/.
+      Generate the complete IND filing package (eCTD format, FDA 21 CFR 312.23).
+
+      OUTPUT FILE 1: output/ind-cover-letter.md
+      Using template templates/ind-cover-letter.md:
+      - FDA Form 1571 summary information
+      - Compound name and INN proposal
+      - Proposed clinical indication and patient population
+      - Phase 1 study brief description
+      - Sponsor contact information (use placeholder)
+      - Clinical hold exemption statement (if applicable)
+
+      OUTPUT FILE 2: output/nonclinical-overview.md
+      Using template templates/nonclinical-overview.md (ICH M4(S) Module 2.4):
+      - Overview of primary pharmacodynamics (mechanism, selectivity, in vitro/in vivo efficacy)
+      - Secondary pharmacodynamics (off-target panel)
+      - Safety pharmacology summary
+      - Pharmacokinetics overview (species comparison, human prediction)
+      - Single-dose toxicology findings
+      - Repeat-dose toxicology findings (if available)
+      - Genotoxicity results
+      - Overall nonclinical interpretation and implications for human risk
+
+      OUTPUT FILE 3: output/nonclinical-summaries.md
+      ICH M4(S) Module 2.6 written summaries:
+      - 2.6.1 Introduction
+      - 2.6.2 Pharmacology written summary (PD, selectivity, safety pharm)
+      - 2.6.3 Pharmacology tabulated summary
+      - 2.6.4 Pharmacokinetics written summary (ADME, DDI, species comparison)
+      - 2.6.5 Pharmacokinetics tabulated summary
+      - 2.6.6 Toxicology written summary (acute, repeat, geno, repro flags)
+      - 2.6.7 Toxicology tabulated summary
+
+      OUTPUT FILE 4: output/investigators-brochure.md
+      Using template templates/investigators-brochure.md:
+      - Section 1: Summary
+      - Section 2: Introduction
+      - Section 3: Physical, chemical, pharmaceutical properties
+      - Section 4: Nonclinical studies (pharmacology, PK, toxicology)
+      - Section 5: Effects in humans (N/A for FIH — note this)
+      - Section 6: Summary of data and guidance for investigator
+
+      OUTPUT FILE 5: output/phase1-protocol-synopsis.md
+      Using template templates/phase1-protocol.md:
+      - Title and study phase
+      - Primary/secondary objectives
+      - Study design: SAD (single ascending dose) cohorts, then MAD (multiple ascending dose)
+      - Eligibility criteria (healthy volunteers or patient population — justify)
+      - Dose levels and escalation scheme
+      - Starting dose justification (MABEL, NOAEL/HED, or MRSD method — choose appropriate)
+      - Safety monitoring: DLT definition, stopping rules, data safety monitoring committee
+      - PK sampling schedule
+      - Key PD endpoints (target engagement biomarker if available)
+      - Statistical considerations (sample size, analysis populations)
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  compile-submission:
+    mode: command
+    command:
+      program: bash
+      args: ["-c", "scripts/compile.sh"]
+      cwd_mode: project_root
+      timeout_secs: 120

@@ -1,0 +1,87 @@
+default_workflow_ref: drug-discovery
+
+workflows:
+  - id: drug-discovery
+    name: "Drug Discovery Pipeline"
+    description: "Full drug discovery cascade from target identification to IND filing package"
+    phases:
+      - define-target
+      - validate-target:
+          on_verdict:
+            weak-evidence:
+              target: define-target
+            undruggable:
+              target: define-target
+          max_rework_attempts: 2
+      - screen-compounds
+      - evaluate-hits:
+          on_verdict:
+            optimize:
+              target: screen-compounds
+            no-hits:
+              target: screen-compounds
+          max_rework_attempts: 2
+      - optimize-leads
+      - predict-admet:
+          on_verdict:
+            optimize:
+              target: optimize-leads
+            poor:
+              target: optimize-leads
+          max_rework_attempts: 2
+      - assess-toxicology
+      - preclinical-design:
+          on_verdict:
+            rework:
+              target: assess-toxicology
+          max_rework_attempts: 2
+      - generate-ind-package
+      - compile-submission
+    post_success:
+      merge:
+        strategy: squash
+        target_branch: main
+        create_pr: true
+        auto_merge: true
+        cleanup_worktree: true
+
+  - id: target-validation-only
+    name: "Target Validation Only"
+    description: "Early-stage feasibility assessment — validate a target before committing to a full program"
+    phases:
+      - define-target
+      - validate-target
+
+  - id: lead-optimization
+    name: "Lead Optimization"
+    description: "Mid-stage pipeline — assumes target already validated, starts from compound screening"
+    phases:
+      - screen-compounds
+      - evaluate-hits:
+          on_verdict:
+            optimize:
+              target: screen-compounds
+            no-hits:
+              target: screen-compounds
+          max_rework_attempts: 2
+      - optimize-leads
+      - predict-admet:
+          on_verdict:
+            optimize:
+              target: optimize-leads
+            poor:
+              target: optimize-leads
+          max_rework_attempts: 2
+      - assess-toxicology
+
+  - id: ind-package-only
+    name: "IND Package Generation"
+    description: "Late-stage — assumes all workspace artifacts are present, generates IND filing documents"
+    phases:
+      - preclinical-design:
+          on_verdict:
+            rework:
+              target: preclinical-design
+          max_rework_attempts: 1
+      - generate-ind-package
+      - compile-submission
